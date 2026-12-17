@@ -8,6 +8,7 @@ RentMate MongoDB Database Manager
 
 import json
 import logging
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -56,7 +57,12 @@ class DatabaseManager:
         self.client: Optional[Any] = None
         self.db: Optional[Any] = None
         self.mode: str = "disconnected"  # "mongodb" | "embedded_mongo"
-        self.snapshot_path: Path = settings.DATA_DIR / "rentmate_embedded_db.json"
+        # On Vercel/serverless, the root filesystem is read-only; use /tmp for embedded DB snapshot
+        self._IS_SERVERLESS = os.getenv("VERCEL") == "1" or bool(os.getenv("AWS_EXECUTION_ENV"))
+        if self._IS_SERVERLESS:
+            self.snapshot_path: Path = Path("/tmp/rentmate_embedded_db.json")
+        else:
+            self.snapshot_path: Path = settings.DATA_DIR / "rentmate_embedded_db.json"
 
     async def connect(self) -> None:
         """Attempts real MongoDB (Atlas/local) first; falls back to persistent mongomock-motor if configured."""

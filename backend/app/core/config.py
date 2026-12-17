@@ -43,9 +43,10 @@ class Settings:
     RAZORPAY_KEY_ID: str = os.getenv("RAZORPAY_KEY_ID", "")
     RAZORPAY_KEY_SECRET: str = os.getenv("RAZORPAY_KEY_SECRET", "")
 
-    # Local storage paths
-    DATA_DIR: Path = BASE_DIR / "data"
-    UPLOAD_DIR: Path = BASE_DIR / "uploads"
+    # Local storage paths — use /tmp on Vercel serverless (read-only root fs)
+    _IS_SERVERLESS = os.getenv("VERCEL") == "1" or bool(os.getenv("AWS_EXECUTION_ENV"))
+    DATA_DIR: Path = Path("/tmp") if _IS_SERVERLESS else BASE_DIR / "data"
+    UPLOAD_DIR: Path = Path("/tmp/uploads") if _IS_SERVERLESS else BASE_DIR / "uploads"
 
     @property
     def cloudinary_enabled(self) -> bool:
@@ -61,5 +62,8 @@ class Settings:
 
 
 settings = Settings()
-settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
-settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass  # Directory may already exist or filesystem may be read-only; handled elsewhere
